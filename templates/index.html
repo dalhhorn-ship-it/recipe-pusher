@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RecipePusher</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            surface: { DEFAULT: '#18181b', card: '#1c1c1f', input: '#27272a', border: '#3f3f46' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .card-enter { animation: fadeSlideIn 0.25s ease; }
+    @keyframes fadeSlideIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    .spinner { display:inline-block; width:14px; height:14px; border:2px solid #fff3; border-top-color:#fff; border-radius:50%; animation:spin 0.7s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans">
+
+<!-- ── Header ───────────────────────────────────────────────────────────── -->
+<header class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
+  <div class="flex items-center gap-3">
+    <span class="text-xl font-semibold tracking-tight">RecipePusher</span>
+    <span class="text-xs text-zinc-500 font-mono">by Trufolati</span>
+  </div>
+  <button onclick="toggleDark()" class="text-zinc-400 hover:text-zinc-200 text-xs px-3 py-1.5 rounded border border-zinc-700 hover:border-zinc-500 transition-colors" id="darkToggle">
+    ☀ Light
+  </button>
+</header>
+
+<main class="max-w-3xl mx-auto px-4 py-8 space-y-6">
+
+  <!-- ── Targets Panel ────────────────────────────────────────────────── -->
+  <div class="rounded-xl border border-zinc-800 overflow-hidden">
+    <button onclick="toggleTargets()" class="w-full flex items-center justify-between px-5 py-3 text-sm text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors">
+      <span class="font-medium">Macro Targets</span>
+      <span id="targetsChevron" class="text-xs transition-transform">▼</span>
+    </button>
+    <div id="targetsPanel" class="hidden px-5 pb-4 pt-2 grid grid-cols-2 gap-4 border-t border-zinc-800">
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">Target kcal / serving</label>
+        <input type="number" id="tKcal" value="575" oninput="saveTargets()" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-zinc-500" />
+      </div>
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">Kcal tolerance %</label>
+        <input type="number" id="tKcalTol" value="10" oninput="saveTargets()" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-zinc-500" />
+      </div>
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">Target protein g / serving</label>
+        <input type="number" id="tProtein" value="43" oninput="saveTargets()" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-zinc-500" />
+      </div>
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">Protein tolerance %</label>
+        <input type="number" id="tProteinTol" value="15" oninput="saveTargets()" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-zinc-500" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Input Section ────────────────────────────────────────────────── -->
+  <div class="rounded-xl border border-zinc-800 overflow-hidden">
+    <!-- Tabs -->
+    <div class="flex border-b border-zinc-800">
+      <button id="tabUrl" onclick="switchTab('url')" class="flex-1 py-3 text-sm font-medium text-zinc-200 border-b-2 border-zinc-200 transition-colors">URL</button>
+      <button id="tabText" onclick="switchTab('text')" class="flex-1 py-3 text-sm font-medium text-zinc-500 border-b-2 border-transparent hover:text-zinc-300 transition-colors">Paste Text</button>
+    </div>
+
+    <div class="p-5 space-y-3">
+      <!-- URL input -->
+      <div id="inputUrl">
+        <input type="url" id="urlInput" placeholder="https://..." class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-zinc-500 placeholder-zinc-600" />
+      </div>
+      <!-- Text input -->
+      <div id="inputText" class="hidden">
+        <textarea id="textInput" placeholder="Paste recipe text here…" rows="5" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-zinc-500 placeholder-zinc-600 resize-y"></textarea>
+      </div>
+
+      <!-- Screenshot area -->
+      <div id="screenshotArea" class="hidden items-center gap-3 p-3 bg-zinc-900 rounded-lg border border-zinc-700">
+        <img id="screenshotPreview" src="" alt="Screenshot" class="h-16 rounded object-cover" />
+        <div class="flex-1 min-w-0">
+          <p class="text-xs text-zinc-400">Screenshot attached</p>
+        </div>
+        <button onclick="clearScreenshot()" class="text-zinc-500 hover:text-red-400 text-xs px-2 py-1 rounded transition-colors">✕ Remove</button>
+      </div>
+      <p class="text-xs text-zinc-600">Paste a screenshot with ⌘V / Ctrl+V to attach it</p>
+
+      <button onclick="addToQueue()" class="w-full bg-zinc-800 hover:bg-zinc-700 text-sm font-medium py-2.5 rounded-lg border border-zinc-700 transition-colors">
+        + Add to Queue
+      </button>
+    </div>
+
+    <!-- Queue list -->
+    <div id="queueList" class="hidden border-t border-zinc-800">
+      <div class="flex items-center justify-between px-5 py-2">
+        <span class="text-xs text-zinc-500 font-medium">QUEUE</span>
+        <button onclick="clearQueue()" class="text-xs text-zinc-600 hover:text-red-400 transition-colors">Clear</button>
+      </div>
+      <ul id="queueItems" class="px-5 pb-3 space-y-1"></ul>
+    </div>
+
+    <!-- Parse button -->
+    <div class="border-t border-zinc-800 p-4">
+      <button id="parseBtn" onclick="parseAll()" disabled class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-semibold py-3 rounded-lg transition-colors">
+        Parse All
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Cards Section ────────────────────────────────────────────────── -->
+  <div id="cardsSection" class="space-y-6"></div>
+
+</main>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────
+let queue = [];
+let cardCounter = 0;
+let currentTab = 'url';
+let pendingScreenshot = null; // { b64, preview }
+
+// ── Dark mode ────────────────────────────────────────────────────────────
+function toggleDark() {
+  const html = document.documentElement;
+  const isDark = html.classList.toggle('dark');
+  document.getElementById('darkToggle').textContent = isDark ? '☀ Light' : '☾ Dark';
+}
+
+// ── Targets ──────────────────────────────────────────────────────────────
+function getTargets() {
+  const stored = localStorage.getItem('rp_targets');
+  const defaults = { kcal_target: 575, kcal_tol: 10, protein_target: 43, protein_tol: 15 };
+  return stored ? { ...defaults, ...JSON.parse(stored) } : defaults;
+}
+function saveTargets() {
+  const t = {
+    kcal_target: parseFloat(document.getElementById('tKcal').value) || 575,
+    kcal_tol: parseFloat(document.getElementById('tKcalTol').value) || 10,
+    protein_target: parseFloat(document.getElementById('tProtein').value) || 43,
+    protein_tol: parseFloat(document.getElementById('tProteinTol').value) || 15,
+  };
+  localStorage.setItem('rp_targets', JSON.stringify(t));
+  // refresh all target bars
+  document.querySelectorAll('[data-card-id]').forEach(card => {
+    updateTargetBar(card.dataset.cardId);
+  });
+}
+function loadTargets() {
+  const t = getTargets();
+  document.getElementById('tKcal').value = t.kcal_target;
+  document.getElementById('tKcalTol').value = t.kcal_tol;
+  document.getElementById('tProtein').value = t.protein_target;
+  document.getElementById('tProteinTol').value = t.protein_tol;
+}
+function toggleTargets() {
+  const panel = document.getElementById('targetsPanel');
+  const chevron = document.getElementById('targetsChevron');
+  const hidden = panel.classList.toggle('hidden');
+  chevron.style.transform = hidden ? '' : 'rotate(180deg)';
+}
+
+// ── Tabs ─────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('inputUrl').classList.toggle('hidden', tab !== 'url');
+  document.getElementById('inputText').classList.toggle('hidden', tab !== 'text');
+  document.getElementById('tabUrl').className = tab === 'url'
+    ? 'flex-1 py-3 text-sm font-medium text-zinc-200 border-b-2 border-zinc-200 transition-colors'
+    : 'flex-1 py-3 text-sm font-medium text-zinc-500 border-b-2 border-transparent hover:text-zinc-300 transition-colors';
+  document.getElementById('tabText').className = tab === 'text'
+    ? 'flex-1 py-3 text-sm font-medium text-zinc-200 border-b-2 border-zinc-200 transition-colors'
+    : 'flex-1 py-3 text-sm font-medium text-zinc-500 border-b-2 border-transparent hover:text-zinc-300 transition-colors';
+}
+
+// ── Screenshot capture ───────────────────────────────────────────────────
+document.addEventListener('paste', (e) => {
+  const items = e.clipboardData?.items || [];
+  for (const item of items) {
+    if (item.type.startsWith('image/')) {
+      const blob = item.getAsFile();
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        pendingScreenshot = { b64: ev.target.result, preview: ev.target.result };
+        document.getElementById('screenshotPreview').src = ev.target.result;
+        document.getElementById('screenshotArea').classList.remove('hidden');
+        document.getElementById('screenshotArea').classList.add('flex');
+      };
+      reader.readAsDataURL(blob);
+      break;
+    }
+  }
+});
+function clearScreenshot() {
+  pendingScreenshot = null;
+  document.getElementById('screenshotArea').classList.add('hidden');
+  document.getElementById('screenshotArea').classList.remove('flex');
+  document.getElementById('screenshotPreview').src = '';
+}
+
+// ── Queue ─────────────────────────────────────────────────────────────────
+function addToQueue() {
+  const content = currentTab === 'url'
+    ? document.getElementById('urlInput').value.trim()
+    : document.getElementById('textInput').value.trim();
+
+  if (!content && !pendingScreenshot) {
+    alert('Please enter a URL or paste some text first.');
+    return;
+  }
+
+  const item = {
+    id: Date.now(),
+    sourceType: content ? currentTab : 'text',
+    content: content || '(screenshot only)',
+    screenshotB64: pendingScreenshot ? pendingScreenshot.b64 : null,
+  };
+  queue.push(item);
+
+  // Clear inputs
+  document.getElementById('urlInput').value = '';
+  document.getElementById('textInput').value = '';
+  clearScreenshot();
+
+  renderQueueList();
+  document.getElementById('parseBtn').disabled = false;
+}
+
+function removeFromQueue(id) {
+  queue = queue.filter(q => q.id !== id);
+  renderQueueList();
+  document.getElementById('parseBtn').disabled = queue.length === 0;
+}
+
+function clearQueue() {
+  queue = [];
+  renderQueueList();
+  document.getElementById('parseBtn').disabled = true;
+}
+
+function renderQueueList() {
+  const list = document.getElementById('queueList');
+  const items = document.getElementById('queueItems');
+  if (queue.length === 0) {
+    list.classList.add('hidden');
+    return;
+  }
+  list.classList.remove('hidden');
+  items.innerHTML = queue.map(item => `
+    <li class="flex items-center gap-2 text-xs text-zinc-400">
+      <span class="shrink-0 px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-500">${item.sourceType}</span>
+      <span class="truncate flex-1">${item.content.substring(0, 80)}</span>
+      ${item.screenshotB64 ? '<span class="text-indigo-400 shrink-0">📷</span>' : ''}
+      <button onclick="removeFromQueue(${item.id})" class="shrink-0 text-zinc-600 hover:text-red-400 transition-colors ml-1">✕</button>
+    </li>
+  `).join('');
+}
+
+// ── Parse ─────────────────────────────────────────────────────────────────
+async function parseAll() {
+  const btn = document.getElementById('parseBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Parsing…';
+
+  const toProcess = [...queue];
+  queue = [];
+  renderQueueList();
+
+  for (const item of toProcess) {
+    const cardId = `card-${++cardCounter}`;
+    renderLoadingCard(cardId, item.content);
+
+    try {
+      const resp = await fetch('/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source_type: item.sourceType,
+          content: item.content,
+          screenshot_b64: item.screenshotB64 || null,
+        }),
+      });
+      const data = await resp.json();
+      if (data.success) {
+        renderCard(data.recipe, cardId);
+      } else {
+        renderErrorCard(cardId, data.error || 'Parse failed.');
+      }
+    } catch (err) {
+      renderErrorCard(cardId, `Network error: ${err.message}`);
+    }
+  }
+
+  btn.innerHTML = 'Parse All';
+}
+
+// ── Card rendering ────────────────────────────────────────────────────────
+function renderLoadingCard(cardId, hint) {
+  const section = document.getElementById('cardsSection');
+  const div = document.createElement('div');
+  div.id = cardId;
+  div.className = 'rounded-xl border border-zinc-800 p-6 card-enter';
+  div.innerHTML = `
+    <div class="flex items-center gap-3 text-zinc-400">
+      <span class="spinner"></span>
+      <span class="text-sm">Parsing <span class="text-zinc-600 truncate max-w-xs inline-block align-bottom">${escHtml(hint.substring(0, 60))}</span>…</span>
+    </div>`;
+  section.prepend(div);
+}
+
+function renderErrorCard(cardId, message) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+  card.innerHTML = `
+    <div class="text-sm text-red-400 flex items-start gap-2">
+      <span class="mt-0.5">⚠</span>
+      <span>${escHtml(message)}</span>
+    </div>`;
+}
+
+const CATEGORIES = ['breakfast','lunch','dinner','snack','dessert','appetizer','side-dish'];
+
+function renderCard(recipe, cardId) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+
+  card.dataset.cardId = cardId;
+  card.className = 'rounded-xl border border-zinc-800 overflow-hidden card-enter';
+
+  const catOptions = CATEGORIES.map(c =>
+    `<option value="${c}" ${recipe.category === c ? 'selected' : ''}>${c}</option>`
+  ).join('');
+
+  const ingredientRows = (recipe.ingredients || []).map((ing, i) =>
+    renderIngredientRow(cardId, i, ing)
+  ).join('');
+
+  const instructionItems = (recipe.instructions || []).map((step, i) =>
+    renderInstructionRow(cardId, i, step)
+  ).join('');
+
+  card.innerHTML = `
+    <!-- Card header -->
+    <div class="px-5 pt-5 pb-4 border-b border-zinc-800 space-y-3">
+      <input type="text" data-field="title" value="${escAttr(recipe.title)}"
+        class="w-full bg-transparent text-lg font-semibold focus:outline-none border-b border-transparent focus:border-zinc-600 pb-1 transition-colors" />
+      <div class="flex gap-3 flex-wrap">
+        <select data-field="category" class="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-zinc-500">
+          ${catOptions}
+        </select>
+        <input type="number" data-field="prep_time" value="${recipe.prep_time ?? ''}" placeholder="Prep min"
+          class="w-28 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-zinc-500" />
+        <input type="number" data-field="cook_time" value="${recipe.cook_time ?? ''}" placeholder="Cook min"
+          class="w-28 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-zinc-500" />
+        <div class="flex items-center gap-2">
+          <label class="text-xs text-zinc-500">Servings</label>
+          <input type="number" data-field="servings" value="${recipe.servings || 1}" min="1"
+            oninput="rescaleMacros('${cardId}')"
+            class="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-zinc-500" />
+        </div>
+      </div>
+      <textarea data-field="description" rows="2"
+        class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-zinc-500 resize-none">${escHtml(recipe.description || '')}</textarea>
+    </div>
+
+    <!-- Macro target bar: buttons left, kcal/serving right -->
+    <div class="px-5 py-3 border-b border-zinc-800 bg-zinc-900/50">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex gap-2">
+          <button onclick="autoTweak('${cardId}')"
+            class="text-xs px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 border border-indigo-600/40 text-indigo-400 hover:text-indigo-300 transition-colors">
+            Auto-Tweak
+          </button>
+          <button onclick="resetAmounts('${cardId}')"
+            class="text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-400 transition-colors">
+            Reset
+          </button>
+        </div>
+        <div class="flex items-center gap-2 text-sm">
+          <span class="text-zinc-500 text-xs">kcal/serving</span>
+          <span id="${cardId}-kcal-display" class="font-mono font-medium">—</span>
+          <span id="${cardId}-kcal-dot" class="w-2 h-2 rounded-full bg-zinc-600"></span>
+        </div>
+      </div>
+      <!-- Hidden spans keep JS element IDs intact for updateTargetBar -->
+      <span id="${cardId}-protein-display" class="hidden">—</span>
+      <span id="${cardId}-protein-dot" class="hidden"></span>
+      <span id="${cardId}-carbs-display" class="hidden">—</span>
+      <span id="${cardId}-fat-display" class="hidden">—</span>
+    </div>
+
+    <!-- Ingredients -->
+    <div class="px-5 py-4 border-b border-zinc-800">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Ingredients</h3>
+      </div>
+      <div id="${cardId}-ingredients" class="space-y-2">
+        ${ingredientRows}
+      </div>
+      <button onclick="addIngredientRow('${cardId}')"
+        class="mt-3 text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1 transition-colors">
+        + Add ingredient
+      </button>
+    </div>
+
+    <!-- Hidden macro totals (used by saveRecipe) -->
+    <div class="hidden" aria-hidden="true">
+      ${['calories','protein','carbs','fat'].map(m =>
+        `<input type="number" data-macro="${m}" value="${recipe.macros?.[m] ?? 0}" />`
+      ).join('')}
+    </div>
+
+    <!-- Instructions -->
+    <div class="px-5 py-4 border-b border-zinc-800">
+      <h3 class="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-3">Instructions</h3>
+      <ol id="${cardId}-instructions" class="space-y-2">
+        ${instructionItems}
+      </ol>
+      <button onclick="addInstructionRow('${cardId}')"
+        class="mt-3 text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1 transition-colors">
+        + Add step
+      </button>
+    </div>
+
+    <!-- Save -->
+    <div class="px-5 py-4">
+      <button onclick="saveRecipe('${cardId}')"
+        id="${cardId}-save-btn"
+        class="w-full bg-emerald-700 hover:bg-emerald-600 text-sm font-semibold py-3 rounded-lg transition-colors">
+        Save to Database
+      </button>
+      <div id="${cardId}-save-msg" class="mt-2 text-xs text-center hidden"></div>
+    </div>
+  `;
+
+  // Store per-unit data on ingredient rows
+  (recipe.ingredients || []).forEach((ing, i) => {
+    storeIngredientMacros(cardId, i, ing);
+  });
+
+  rescaleMacros(cardId);
+}
+
+function renderIngredientRow(cardId, idx, ing) {
+  return `
+    <div id="${cardId}-ing-${idx}" class="group">
+      <div class="flex items-center gap-2">
+        <button onclick="adjustIngredient('${cardId}','${idx}',-1)"
+          class="w-7 h-7 flex items-center justify-center rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-400 text-xs shrink-0 transition-colors">−</button>
+        <input type="number" data-field="amount" value="${escAttr(ing.amount)}"
+          data-orig-amount="${escAttr(ing.amount)}"
+          oninput="rescaleMacros('${cardId}')"
+          class="w-24 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:border-zinc-500" />
+        <input type="text" data-field="unit" value="${escAttr(ing.unit)}"
+          class="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:border-zinc-500" />
+        <input type="text" data-field="name" value="${escAttr(ing.name)}"
+          class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-zinc-500" />
+        <button onclick="adjustIngredient('${cardId}','${idx}',1)"
+          class="w-7 h-7 flex items-center justify-center rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-400 text-xs shrink-0 transition-colors">+</button>
+        <button onclick="removeIngredientRow('${cardId}','${idx}')"
+          class="w-7 h-7 flex items-center justify-center rounded text-zinc-700 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all text-xs">✕</button>
+      </div>
+      <!-- Editable macro totals (amount × per_unit) -->
+      <div data-ing-macros class="ml-9 mt-1 flex items-center gap-1 flex-wrap text-xs">
+        <input type="number" data-macro-total="kcal" value="0" step="any"
+          oninput="onIngMacroEdit('${cardId}','${idx}','kcal',this.value)"
+          class="w-16 bg-zinc-900/60 border border-zinc-800 rounded px-1.5 py-0.5 text-center font-mono text-zinc-400 focus:outline-none focus:border-zinc-600" />
+        <span class="text-zinc-600 mr-1.5">kcal</span>
+        <input type="number" data-macro-total="prot" value="0" step="any"
+          oninput="onIngMacroEdit('${cardId}','${idx}','prot',this.value)"
+          class="w-14 bg-zinc-900/60 border border-zinc-800 rounded px-1.5 py-0.5 text-center font-mono text-zinc-400 focus:outline-none focus:border-zinc-600" />
+        <span class="text-zinc-600 mr-1.5">g prot</span>
+        <input type="number" data-macro-total="carb" value="0" step="any"
+          oninput="onIngMacroEdit('${cardId}','${idx}','carb',this.value)"
+          class="w-14 bg-zinc-900/60 border border-zinc-800 rounded px-1.5 py-0.5 text-center font-mono text-zinc-400 focus:outline-none focus:border-zinc-600" />
+        <span class="text-zinc-600 mr-1.5">g carb</span>
+        <input type="number" data-macro-total="fat" value="0" step="any"
+          oninput="onIngMacroEdit('${cardId}','${idx}','fat',this.value)"
+          class="w-14 bg-zinc-900/60 border border-zinc-800 rounded px-1.5 py-0.5 text-center font-mono text-zinc-400 focus:outline-none focus:border-zinc-600" />
+        <span class="text-zinc-600 mr-2">g fat</span>
+        <button onclick="togglePerGram('${cardId}','${idx}')"
+          class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-500 hover:text-zinc-300 transition-colors leading-none">per g</button>
+      </div>
+      <!-- Per-gram inputs (hidden by default, shown via togglePerGram) -->
+      <div data-per-gram class="ml-9 mt-1 hidden flex items-center gap-1 flex-wrap text-xs">
+        <span class="text-zinc-600 mr-0.5">per g:</span>
+        <input type="number" data-pg="kcal" value="0" step="0.001"
+          oninput="onPerGramEdit('${cardId}','${idx}')"
+          class="w-16 bg-zinc-900/60 border border-zinc-700 rounded px-1.5 py-0.5 text-center font-mono text-zinc-300 focus:outline-none focus:border-zinc-500" />
+        <span class="text-zinc-600 mr-1.5">kcal</span>
+        <input type="number" data-pg="prot" value="0" step="0.001"
+          oninput="onPerGramEdit('${cardId}','${idx}')"
+          class="w-14 bg-zinc-900/60 border border-zinc-700 rounded px-1.5 py-0.5 text-center font-mono text-zinc-300 focus:outline-none focus:border-zinc-500" />
+        <span class="text-zinc-600 mr-1.5">prot</span>
+        <input type="number" data-pg="carb" value="0" step="0.001"
+          oninput="onPerGramEdit('${cardId}','${idx}')"
+          class="w-14 bg-zinc-900/60 border border-zinc-700 rounded px-1.5 py-0.5 text-center font-mono text-zinc-300 focus:outline-none focus:border-zinc-500" />
+        <span class="text-zinc-600 mr-1.5">carb</span>
+        <input type="number" data-pg="fat" value="0" step="0.001"
+          oninput="onPerGramEdit('${cardId}','${idx}')"
+          class="w-14 bg-zinc-900/60 border border-zinc-700 rounded px-1.5 py-0.5 text-center font-mono text-zinc-300 focus:outline-none focus:border-zinc-500" />
+        <span class="text-zinc-600">fat</span>
+      </div>
+    </div>`;
+}
+
+function renderInstructionRow(cardId, idx, text) {
+  return `
+    <li id="${cardId}-instr-${idx}" class="flex items-start gap-2 group">
+      <span class="text-zinc-600 text-sm mt-2 w-5 shrink-0 text-right">${idx + 1}.</span>
+      <textarea data-field="step" rows="2"
+        class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-zinc-500 resize-none">${escHtml(text)}</textarea>
+      <button onclick="removeInstructionRow('${cardId}','${idx}')"
+        class="mt-2 w-7 h-7 flex items-center justify-center rounded text-zinc-700 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all text-xs">✕</button>
+    </li>`;
+}
+
+function storeIngredientMacros(cardId, idx, ing) {
+  const row = document.getElementById(`${cardId}-ing-${idx}`);
+  if (!row) return;
+  row.dataset.kcalPerUnit = ing.kcal_per_unit || 0;
+  row.dataset.proteinPerUnit = ing.protein_per_unit || 0;
+  row.dataset.carbsPerUnit = ing.carbs_per_unit || 0;
+  row.dataset.fatPerUnit = ing.fat_per_unit || 0;
+  updateIngMacros(cardId, idx);
+}
+
+function updateIngMacros(cardId, idx) {
+  const row = document.getElementById(`${cardId}-ing-${idx}`);
+  if (!row) return;
+  const amount = safeParseFloat(row.querySelector('[data-field="amount"]')?.value);
+  const kcalPU = parseFloat(row.dataset.kcalPerUnit) || 0;
+  const protPU = parseFloat(row.dataset.proteinPerUnit) || 0;
+  const carbPU = parseFloat(row.dataset.carbsPerUnit) || 0;
+  const fatPU  = parseFloat(row.dataset.fatPerUnit) || 0;
+
+  const fmt = (v) => Math.round(v * 10) / 10;
+
+  // Update editable total inputs
+  const setTotal = (attr, val) => {
+    const el = row.querySelector(`[data-macro-total="${attr}"]`);
+    if (el && document.activeElement !== el) el.value = fmt(val);
+  };
+  setTotal('kcal', amount * kcalPU);
+  setTotal('prot', amount * protPU);
+  setTotal('carb', amount * carbPU);
+  setTotal('fat',  amount * fatPU);
+
+  // Keep per-gram inputs in sync (only if not actively editing)
+  const setPg = (attr, val) => {
+    const el = row.querySelector(`[data-pg="${attr}"]`);
+    if (el && document.activeElement !== el) el.value = val;
+  };
+  setPg('kcal', kcalPU);
+  setPg('prot', protPU);
+  setPg('carb', carbPU);
+  setPg('fat',  fatPU);
+}
+
+// ── Ingredient macro editing ──────────────────────────────────────────────
+// Called when user edits a macro total input (back-calculates per_unit)
+function onIngMacroEdit(cardId, idx, macro, totalValue) {
+  const row = document.getElementById(`${cardId}-ing-${idx}`);
+  if (!row) return;
+  const amount = safeParseFloat(row.querySelector('[data-field="amount"]')?.value);
+  const total = parseFloat(totalValue) || 0;
+  const perUnit = amount > 0 ? total / amount : 0;
+  if (macro === 'kcal') row.dataset.kcalPerUnit     = perUnit;
+  else if (macro === 'prot') row.dataset.proteinPerUnit = perUnit;
+  else if (macro === 'carb') row.dataset.carbsPerUnit   = perUnit;
+  else if (macro === 'fat')  row.dataset.fatPerUnit     = perUnit;
+  // Sync per-gram row
+  const pgEl = row.querySelector(`[data-pg="${macro}"]`);
+  if (pgEl) pgEl.value = perUnit;
+  rescaleMacros(cardId);
+}
+
+// Called when user edits a per-gram input directly
+function onPerGramEdit(cardId, idx) {
+  const row = document.getElementById(`${cardId}-ing-${idx}`);
+  if (!row) return;
+  row.dataset.kcalPerUnit    = parseFloat(row.querySelector('[data-pg="kcal"]')?.value) || 0;
+  row.dataset.proteinPerUnit = parseFloat(row.querySelector('[data-pg="prot"]')?.value) || 0;
+  row.dataset.carbsPerUnit   = parseFloat(row.querySelector('[data-pg="carb"]')?.value) || 0;
+  row.dataset.fatPerUnit     = parseFloat(row.querySelector('[data-pg="fat"]')?.value)  || 0;
+  rescaleMacros(cardId);
+}
+
+// Toggle visibility of the per-gram sub-row
+function togglePerGram(cardId, idx) {
+  const row = document.getElementById(`${cardId}-ing-${idx}`);
+  if (!row) return;
+  const pgRow = row.querySelector('[data-per-gram]');
+  if (!pgRow) return;
+  pgRow.classList.toggle('hidden');
+  pgRow.classList.toggle('flex');
+}
+
+// ── Ingredient row management ────────────────────────────────────────────
+let ingCounters = {};
+function addIngredientRow(cardId) {
+  if (!ingCounters[cardId]) ingCounters[cardId] = 100;
+  const idx = ingCounters[cardId]++;
+  const container = document.getElementById(`${cardId}-ingredients`);
+  const div = document.createElement('div');
+  div.innerHTML = renderIngredientRow(cardId, idx, { amount: '100', unit: 'g', name: '' });
+  // Save reference before appendChild moves the element out of div
+  const newRow = div.firstElementChild;
+  container.appendChild(newRow);
+  newRow.dataset.kcalPerUnit = 0;
+  newRow.dataset.proteinPerUnit = 0;
+  newRow.dataset.carbsPerUnit = 0;
+  newRow.dataset.fatPerUnit = 0;
+  updateIngMacros(cardId, idx);
+}
+
+function removeIngredientRow(cardId, idx) {
+  const row = document.getElementById(`${cardId}-ing-${idx}`);
+  if (row) { row.remove(); rescaleMacros(cardId); }
+}
+
+function addInstructionRow(cardId) {
+  if (!ingCounters[`${cardId}-instr`]) ingCounters[`${cardId}-instr`] = 100;
+  const idx = ingCounters[`${cardId}-instr`]++;
+  const ol = document.getElementById(`${cardId}-instructions`);
+  const li = document.createElement('li');
+  li.innerHTML = renderInstructionRow(cardId, idx, '');
+  ol.appendChild(li.firstElementChild);
+}
+
+function removeInstructionRow(cardId, idx) {
+  const row = document.getElementById(`${cardId}-instr-${idx}`);
+  if (row) row.remove();
+}
+
+// Parse amount strings robustly — handles commas as decimal separators
+function safeParseFloat(str) {
+  if (str === undefined || str === null || str === '') return 0;
+  return parseFloat(String(str).replace(',', '.')) || 0;
+}
+
+// ── Macro recalculation ───────────────────────────────────────────────────
+function rescaleMacros(cardId) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+
+  const servings = safeParseFloat(card.querySelector('[data-field="servings"]')?.value) || 1;
+  const ingRows = card.querySelectorAll('[id^="' + cardId + '-ing-"]');
+
+  let totalKcal = 0, totalProtein = 0, totalCarbs = 0, totalFat = 0;
+  let anyMacros = false;
+
+  ingRows.forEach(row => {
+    const amount = safeParseFloat(row.querySelector('[data-field="amount"]')?.value);
+    const kcalPU = parseFloat(row.dataset.kcalPerUnit) || 0;
+    const protPU = parseFloat(row.dataset.proteinPerUnit) || 0;
+    const carbPU = parseFloat(row.dataset.carbsPerUnit) || 0;
+    const fatPU  = parseFloat(row.dataset.fatPerUnit) || 0;
+    if (kcalPU > 0) {
+      anyMacros = true;
+      totalKcal    += amount * kcalPU;
+      totalProtein += amount * protPU;
+      totalCarbs   += amount * carbPU;
+      totalFat     += amount * fatPU;
+    }
+    // Refresh per-ingredient macro display
+    const idx = row.id.replace(`${cardId}-ing-`, '');
+    updateIngMacros(cardId, idx);
+  });
+
+  // Update hidden macro total inputs (used by saveRecipe)
+  if (anyMacros) {
+    const fields = { calories: totalKcal, protein: totalProtein, carbs: totalCarbs, fat: totalFat };
+    card.querySelectorAll('[data-macro]').forEach(inp => {
+      if (fields[inp.dataset.macro] !== undefined) {
+        inp.value = Math.round(fields[inp.dataset.macro] * 10) / 10;
+      }
+    });
+  }
+
+  // Read totals (from ingredient sum if available, else from stored Ollama values)
+  let wholeCal = 0, wholeProt = 0, wholeCarb = 0, wholeFat = 0;
+  if (anyMacros) {
+    wholeCal = totalKcal; wholeProt = totalProtein; wholeCarb = totalCarbs; wholeFat = totalFat;
+  } else {
+    card.querySelectorAll('[data-macro]').forEach(inp => {
+      const v = parseFloat(inp.value) || 0;
+      if (inp.dataset.macro === 'calories') wholeCal = v;
+      if (inp.dataset.macro === 'protein')  wholeProt = v;
+      if (inp.dataset.macro === 'carbs')    wholeCarb = v;
+      if (inp.dataset.macro === 'fat')      wholeFat = v;
+    });
+  }
+
+  const perKcal = wholeCal  / servings;
+  const perProt = wholeProt / servings;
+  const perCarb = wholeCarb / servings;
+  const perFatV = wholeFat  / servings;
+
+  const fmt = (v, d=1) => isNaN(v) ? '—' : v.toFixed(d);
+  const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  set(`${cardId}-kcal-display`,    fmt(perKcal, 0));
+  set(`${cardId}-protein-display`, fmt(perProt, 1) + 'g');
+  set(`${cardId}-carbs-display`,   fmt(perCarb, 1) + 'g');
+  set(`${cardId}-fat-display`,     fmt(perFatV, 1) + 'g');
+
+  updateTargetBar(cardId, perKcal, perProt);
+}
+
+// ── Target bar ────────────────────────────────────────────────────────────
+function updateTargetBar(cardId, perKcal, perProt) {
+  if (perKcal === undefined) {
+    const el = document.getElementById(`${cardId}-kcal-display`);
+    if (el) perKcal = parseFloat(el.textContent) || 0;
+  }
+  if (perProt === undefined) {
+    const el = document.getElementById(`${cardId}-protein-display`);
+    if (el) perProt = parseFloat(el.textContent) || 0;
+  }
+
+  const t = getTargets();
+  const kcalOk = Math.abs(perKcal - t.kcal_target) <= t.kcal_target * (t.kcal_tol / 100);
+  const protOk = Math.abs(perProt - t.protein_target) <= t.protein_target * (t.protein_tol / 100);
+
+  const fmt = (v) => isNaN(v) ? '—' : v.toFixed(1);
+  const kcalDisplay = document.getElementById(`${cardId}-kcal-display`);
+  const protDisplay = document.getElementById(`${cardId}-protein-display`);
+  const kcalDot = document.getElementById(`${cardId}-kcal-dot`);
+  const protDot = document.getElementById(`${cardId}-protein-dot`);
+
+  if (kcalDisplay) kcalDisplay.textContent = `${fmt(perKcal)} / ${t.kcal_target}`;
+  if (protDisplay) protDisplay.textContent = `${fmt(perProt)}g / ${t.protein_target}g`;
+  if (kcalDot) kcalDot.className = `w-2 h-2 rounded-full ${kcalOk ? 'bg-emerald-400' : 'bg-amber-400'}`;
+  if (protDot) protDot.className = `w-2 h-2 rounded-full ${protOk ? 'bg-emerald-400' : 'bg-amber-400'}`;
+}
+
+// ── Ingredient tweaking ───────────────────────────────────────────────────
+function adjustIngredient(cardId, idx, delta) {
+  const row = document.getElementById(`${cardId}-ing-${idx}`);
+  if (!row) return;
+  const amountInput = row.querySelector('[data-field="amount"]');
+  const current = safeParseFloat(amountInput.value);
+  // When amount is 0 (e.g. "Lettuce" with no quantity), multiplicative step
+  // leaves it at 0. Use additive fallback: + sets to 1, - stays at 0.
+  const newVal = current <= 0
+    ? (delta > 0 ? 1 : 0)
+    : Math.max(0, current * (1 + delta * 0.05));
+  amountInput.value = Math.round(newVal * 100) / 100;
+  rescaleMacros(cardId);
+}
+
+// ── Auto-tweak ────────────────────────────────────────────────────────────
+function autoTweak(cardId) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+  const servings = parseFloat(card.querySelector('[data-field="servings"]')?.value) || 1;
+
+  // Current kcal per serving from ingredient sum
+  let totalKcal = 0;
+  const ingRows = card.querySelectorAll('[id^="' + cardId + '-ing-"]');
+  ingRows.forEach(row => {
+    const amount = safeParseFloat(row.querySelector('[data-field="amount"]')?.value);
+    const kcalPU = parseFloat(row.dataset.kcalPerUnit) || 0;
+    totalKcal += amount * kcalPU;
+  });
+
+  const currentKcalPerServing = totalKcal / servings;
+  if (currentKcalPerServing <= 0) {
+    alert('No per-unit macro data available for auto-tweak. Edit ingredient macros first.');
+    return;
+  }
+
+  const t = getTargets();
+  const scaleFactor = t.kcal_target / currentKcalPerServing;
+
+  ingRows.forEach(row => {
+    const kcalPU = parseFloat(row.dataset.kcalPerUnit) || 0;
+    if (kcalPU > 0) {
+      const amountInput = row.querySelector('[data-field="amount"]');
+      const newAmt = safeParseFloat(amountInput.value) * scaleFactor;
+      amountInput.value = Math.round(newAmt * 100) / 100;
+    }
+  });
+
+  rescaleMacros(cardId);
+}
+
+function resetAmounts(cardId) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+  card.querySelectorAll('[id^="' + cardId + '-ing-"]').forEach(row => {
+    const amountInput = row.querySelector('[data-field="amount"]');
+    if (amountInput && amountInput.dataset.origAmount) {
+      amountInput.value = amountInput.dataset.origAmount;
+    }
+  });
+  rescaleMacros(cardId);
+}
+
+// ── Save ──────────────────────────────────────────────────────────────────
+async function saveRecipe(cardId) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+
+  const btn = document.getElementById(`${cardId}-save-btn`);
+  const msg = document.getElementById(`${cardId}-save-msg`);
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Saving…';
+  msg.className = 'mt-2 text-xs text-center hidden';
+
+  // Collect field values
+  const get = (f) => card.querySelector(`[data-field="${f}"]`)?.value?.trim() || '';
+  const getNum = (f) => { const v = parseInt(get(f)); return isNaN(v) ? null : v; };
+
+  const macros = {};
+  card.querySelectorAll('[data-macro]').forEach(inp => {
+    macros[inp.dataset.macro] = parseFloat(inp.value) || 0;
+  });
+
+  // Collect ingredients
+  const ingredients = [];
+  card.querySelectorAll('[id^="' + cardId + '-ing-"]').forEach(row => {
+    const name = row.querySelector('[data-field="name"]')?.value?.trim();
+    if (!name) return;
+    ingredients.push({
+      name,
+      amount: row.querySelector('[data-field="amount"]')?.value || '0',
+      unit: row.querySelector('[data-field="unit"]')?.value || 'g',
+      // Include per-unit macros — Flask strips them before sending to Supabase
+      kcal_per_unit: parseFloat(row.dataset.kcalPerUnit) || 0,
+      protein_per_unit: parseFloat(row.dataset.proteinPerUnit) || 0,
+      carbs_per_unit: parseFloat(row.dataset.carbsPerUnit) || 0,
+      fat_per_unit: parseFloat(row.dataset.fatPerUnit) || 0,
+    });
+  });
+
+  // Collect instructions
+  const instructions = [];
+  card.querySelectorAll('[id^="' + cardId + '-instr-"]').forEach(li => {
+    const text = li.querySelector('[data-field="step"]')?.value?.trim();
+    if (text) instructions.push(text);
+  });
+
+  // Find screenshot if attached
+  const imgEl = document.getElementById(`${cardId}-screenshot-img`);
+
+  const payload = {
+    title: get('title'),
+    description: get('description'),
+    category: get('category'),
+    prep_time: getNum('prep_time'),
+    cook_time: getNum('cook_time'),
+    servings: getNum('servings') || 1,
+    macros,
+    ingredients,
+    instructions,
+    quantity_check_notes: '',
+  };
+  if (imgEl) payload.image_base64 = imgEl.src;
+
+  try {
+    const resp = await fetch('/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    if (data.success) {
+      // Replace card with success row
+      card.className = 'rounded-xl border border-emerald-900/50 bg-emerald-950/30 px-5 py-4 card-enter';
+      card.innerHTML = `
+        <div class="flex items-center gap-3 text-emerald-400">
+          <span>✓</span>
+          <span class="text-sm font-medium">${escHtml(payload.title || 'Recipe')} saved to database</span>
+        </div>`;
+    } else {
+      msg.textContent = '⚠ ' + (data.error || 'Save failed.');
+      msg.className = 'mt-2 text-xs text-center text-red-400';
+      btn.disabled = false;
+      btn.textContent = 'Save to Database';
+    }
+  } catch (err) {
+    msg.textContent = '⚠ Network error: ' + err.message;
+    msg.className = 'mt-2 text-xs text-center text-red-400';
+    btn.disabled = false;
+    btn.textContent = 'Save to Database';
+  }
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────────
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function escAttr(str) {
+  return String(str).replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+loadTargets();
+</script>
+</body>
+</html>
