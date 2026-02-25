@@ -940,7 +940,7 @@ function showIngSuggestions(cardId, idx, input) {
     <button type="button"
       onclick="selectIngSuggestion('${cardId}','${idx}','${e.id}')"
       class="w-full text-left px-3 py-2 text-xs hover:bg-zinc-700 transition-colors flex items-center justify-between gap-3 border-b border-zinc-700/50 last:border-0">
-      <span class="text-zinc-200 truncate">${escHtml(e.aliases[0])}</span>
+      <span class="text-zinc-200 shrink-0 w-28 truncate" title="${escHtml(e.aliases[0])}">${escHtml(e.aliases[0].length > 12 ? e.aliases[0].substring(0, 12) + '…' : e.aliases[0])}</span>
       <span class="text-zinc-500 font-mono shrink-0">${e.kcal.toFixed(2)} kcal${unitLabel(e.unit)} · ${e.protein.toFixed(3)}g P · ${e.fat.toFixed(3)}g F</span>
     </button>
   `).join('');

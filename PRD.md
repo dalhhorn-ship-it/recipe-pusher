@@ -88,21 +88,24 @@ Macro per-unit values are scaled inversely so total nutrition is preserved.
 
 ### 4.3 USDA Nutrition Lookup Table
 
-Embedded `nutrition_data.json` with ~80 common cooking ingredients, sourced from USDA FoodData Central.
+Embedded `nutrition_data.json` with ~380 ingredients sourced from USDA FoodData Central SR Legacy.
 
-**Coverage:**
-- **Proteins:** chicken breast, chicken thigh, ground beef, salmon, tuna, shrimp, turkey breast, bacon, pork tenderloin
-- **Dairy:** whole milk, butter, cream cheese, cheddar, mozzarella, parmesan, heavy cream, sour cream, greek yogurt
-- **Grains:** all-purpose flour, whole wheat flour, white/brown rice (raw), pasta (dry), oats, cornstarch, breadcrumbs, panko
-- **Oils:** olive oil, vegetable oil, coconut oil, sesame oil (g and ml entries)
-- **Vegetables:** onion, garlic, tomato, carrot, broccoli, spinach, potato, sweet potato, bell pepper, zucchini, mushroom, cucumber, celery, corn, kale, green beans, asparagus, cauliflower, eggplant, cabbage
-- **Fruits:** avocado, lemon, lime, banana, apple, mango, strawberry, blueberry
-- **Legumes:** black beans, chickpeas, lentils, kidney beans
-- **Sweeteners:** white sugar, brown sugar, honey, powdered sugar
-- **Condiments:** mayonnaise, ketchup, tomato paste, soy sauce, worcestershire, vinegar, lemon juice
-- **Nuts/Seeds:** almonds, walnuts, peanuts, cashews, sesame seeds, chia seeds, peanut butter
-- **Count-based (unit=""):** egg, avocado, onion, garlic clove, tomato, cheese slice, burger bun, lemon, lime, banana, apple
-- **Other:** dark chocolate, cocoa powder, coconut milk, cream, stock
+**Coverage (382 entries):**
+- **Proteins / Meat:** chicken breast/thigh/wings, ground beef, steak, turkey breast, pork tenderloin/chop/belly, bacon, ham, prosciutto, pancetta, lamb, veal, duck breast, bison, venison, beef ribs/liver, chorizo, salami, pepperoni, Italian sausage, hot dog
+- **Fish & Seafood:** salmon, tuna, shrimp, cod, tilapia, halibut, sea bass, mahi-mahi, sardines, anchovies, crab, lobster, scallops, clams, oysters, mackerel, rainbow trout, herring, squid, catfish, snapper, flounder, swordfish
+- **Plant Proteins:** firm/silken tofu, tempeh, seitan, nutritional yeast, TVP
+- **Dairy:** whole/skim/2%/oat/almond/soy milk, butter, cream cheese, cheddar, mozzarella, parmesan, swiss, gruyere, gouda, provolone, colby jack, brie, blue cheese, feta, goat cheese, American cheese, ricotta, cottage cheese, heavy cream, sour cream, cream fraiche, kefir, greek yogurt, half-and-half, buttermilk, evaporated/condensed milk, whey protein
+- **Grains:** all-purpose/whole wheat/rye/rice/almond/semolina flour, white/brown rice (raw + cooked), pasta (dry + cooked), oats, quinoa (dry + cooked), barley, bulgur, farro, millet, couscous, polenta, panko, wheat germ, tapioca starch, tortillas (corn + flour), pita, naan, granola, cornflakes
+- **Oils:** olive, vegetable, coconut, sesame, avocado, walnut, flaxseed (ml + g entries); ghee
+- **Vegetables:** onion, garlic, tomato, carrot, broccoli, spinach, potato, sweet potato, bell pepper, zucchini, mushroom, lettuce, cucumber, celery, corn, kale, green beans, asparagus, cauliflower, eggplant, cabbage, leek, avocado, artichoke, beet, bok choy, brussels sprouts, butternut squash, chili pepper, collard greens, fennel, green onion, jalapeño, okra, parsnip, peas, radish, shallots, snap peas, swiss chard, turnip, water chestnuts, pumpkin, arugula, red cabbage, tomatillo, yellow squash, spaghetti squash, napa cabbage, endive, rutabaga, cherry tomato, sun-dried tomato, watercress, bamboo shoots, kohlrabi, celery root, edamame, acorn squash
+- **Fruits:** banana, apple, mango, strawberry, blueberry, lemon, lime, orange, grapefruit, pineapple, grapes, watermelon, cantaloupe, peach, pear, cherry, plum, kiwi, pomegranate, raspberry, cranberry, blackberry, papaya, fig, date, raisin, apricot, nectarine, persimmon, passion fruit, guava, lychee
+- **Legumes:** black beans, chickpeas, lentils, kidney beans, navy beans, pinto beans, split peas, black-eyed peas, great northern beans, fava beans, mung beans, adzuki beans, lima beans
+- **Nuts & Seeds:** almonds, walnuts, peanuts, cashews, sesame seeds, chia seeds, pistachios, pecans, macadamia, hazelnuts, pine nuts, flaxseeds, sunflower seeds, pumpkin seeds, hemp seeds, brazil nuts, coconut flakes; almond butter, peanut butter, tahini
+- **Sweeteners/Baking:** white/brown/powdered sugar, honey, maple syrup, agave, molasses, corn syrup, vanilla extract, baking powder, baking soda, yeast, stevia, erythritol, dark chocolate, cocoa powder
+- **Condiments:** mayo, ketchup, mustard, dijon mustard, tomato paste/sauce, soy sauce, worcestershire, hot sauce, sriracha, fish sauce, oyster sauce, hoisin, teriyaki, BBQ sauce, ranch, caesar, balsamic/apple cider/red wine vinegar, miso paste, salsa, pesto, guacamole, sweet chili sauce, red curry paste, tzatziki, hummus, lemon juice, coconut milk
+- **Herbs & Spices:** basil, oregano, thyme, rosemary, parsley, cilantro, dill, mint, chives, sage, turmeric, cumin, coriander, paprika, smoked paprika, cayenne, chili powder, garlic/onion powder, ginger (fresh + ground), cinnamon, nutmeg, allspice, cloves, cardamom, black/white pepper, red pepper flakes, curry powder, garam masala, Italian seasoning, fennel seed, bay leaves, lemongrass, star anise, mustard seed, za'atar, five spice
+- **Beverages:** coffee, green tea, orange/apple juice, red/white wine, beer, chicken/beef/vegetable broth, coconut water, sparkling water, stock
+- **Count-based (unit=""):** egg, egg white, egg yolk, avocado, onion, garlic clove/head, tomato, cherry tomato, cheese slice, burger bun, lemon, lime, banana, apple, orange, strawberry, bread slice, tortilla, pita, potato, sweet potato, carrot, jalapeño
 
 **Matching algorithm (F1 token scoring):**
 1. Only fires for unit `g`, `ml`, or `""` (count-based)
@@ -136,6 +139,13 @@ Dark-mode single-page app (Tailwind CSS, zinc-950 background). Includes a light/
 - **+ Add ingredient** button appends a new blank row
 - **Instructions:** editable textarea per step, hover `[✕]` to remove, **+ Add step** button
 - **Save to Database** button
+
+### 4.11 Recipe Language Translation & Ingredient Normalization
+
+The Ollama parsing prompt enforces two rules regardless of the source recipe language:
+
+- **English-only output:** All fields (title, description, instructions, ingredient names) are output in English, even if the source recipe is in Dutch, French, German, etc.
+- **USDA name normalization:** Ingredient names are normalized to their standard English USDA equivalents (e.g. `"biologisch runder gehakt"` → `"ground beef"`, `"kipfilet"` → `"chicken breast"`, `"roomboter"` → `"butter"`). This maximizes autocomplete accuracy and USDA lookup hit rate.
 
 ### 4.10 Ingredient Autocomplete
 

@@ -506,6 +506,8 @@ def build_ollama_prompt(recipe_text: str) -> str:
     return f"""Extract the recipe from the text below and return ONLY valid JSON matching this schema exactly.
 
 Rules:
+- LANGUAGE: Output ALL fields (title, description, instructions, ingredient names) in ENGLISH regardless of the source language. Translate naturally (e.g. "Spaghetti Bolognese met rundergehakt" → title "Spaghetti Bolognese with Ground Beef").
+- INGREDIENT NAMES: Normalise every ingredient name to its standard English USDA equivalent (e.g. "biologisch runder gehakt" → "ground beef", "kipfilet" → "chicken breast", "roomboter" → "butter", "mager kwark" → "low fat quark", "courgette" → "zucchini", "aubergine" → "eggplant"). Use the simplest, most common English name.
 - macros must be WHOLE RECIPE totals (if source shows per-serving values, multiply by servings count)
 - all ingredient amounts should be in their original units from the recipe (metric conversion happens separately)
 - kcal_per_unit means kcal PER ONE UNIT of the ingredient (e.g. per 1g → ~1.65 for chicken, per 1ml → ~0.61 for milk)
