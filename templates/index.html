@@ -127,6 +127,8 @@ let queue = [];
 let cardCounter = 0;
 let currentTab = 'url';
 let pendingScreenshot = null; // { b64, preview }
+let nutritionIndex = [];      // [{id, aliases, unit, kcal, protein, carbs, fat}]
+let nutritionById  = {};      // id → entry
 
 // ── Dark mode ────────────────────────────────────────────────────────────
 function toggleDark() {
@@ -468,12 +470,17 @@ function renderIngredientRow(cardId, idx, ing) {
           class="w-24 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:border-zinc-500" />
         <input type="text" data-field="unit" value="${escAttr(ing.unit)}"
           class="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:border-zinc-500" />
-        <input type="text" data-field="name" value="${escAttr(ing.name)}"
-          class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-zinc-500" />
+        <div class="relative flex-1">
+          <input type="text" data-field="name" value="${escAttr(ing.name)}"
+            oninput="showIngSuggestions('${cardId}','${idx}',this)"
+            onblur="hideIngSuggestions('${cardId}','${idx}')"
+            class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-zinc-500" />
+          <div id="${cardId}-ing-${idx}-suggest" class="hidden absolute left-0 top-full mt-1 w-80 bg-zinc-800 border border-zinc-700 rounded-lg shadow-xl z-50 max-h-52 overflow-y-auto"></div>
+        </div>
         <button onclick="adjustIngredient('${cardId}','${idx}',1)"
           class="w-7 h-7 flex items-center justify-center rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-400 text-xs shrink-0 transition-colors">+</button>
         <button onclick="removeIngredientRow('${cardId}','${idx}')"
-          class="w-7 h-7 flex items-center justify-center rounded text-zinc-700 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all text-xs">✕</button>
+          class="w-7 h-7 flex items-center justify-center rounded text-zinc-600 hover:text-red-400 transition-colors text-xs shrink-0">✕</button>
       </div>
       <!-- Editable macro totals (amount × per_unit) -->
       <div data-ing-macros class="ml-9 mt-1 flex items-center gap-1 flex-wrap text-xs">
@@ -903,6 +910,80 @@ async function saveRecipe(cardId) {
   }
 }
 
+// ── Ingredient autocomplete ───────────────────────────────────────────────
+async function loadNutrition() {
+  try {
+    const resp = await fetch('/nutrition');
+    const data = await resp.json();
+    nutritionIndex = data;
+    nutritionById  = Object.fromEntries(data.map(e => [e.id, e]));
+  } catch (e) {
+    console.warn('Nutrition index unavailable:', e);
+  }
+}
+
+function showIngSuggestions(cardId, idx, input) {
+  const query = input.value.trim().toLowerCase();
+  const container = document.getElementById(`${cardId}-ing-${idx}-suggest`);
+  if (!container) return;
+  if (!nutritionIndex.length || query.length < 2) {
+    container.classList.add('hidden');
+    return;
+  }
+  const matches = nutritionIndex.filter(e =>
+    e.aliases.some(a => a.toLowerCase().includes(query))
+  ).slice(0, 8);
+  if (!matches.length) { container.classList.add('hidden'); return; }
+
+  const unitLabel = (u) => u === 'g' ? '/g' : u === 'ml' ? '/ml' : '/unit';
+  container.innerHTML = matches.map(e => `
+    <button type="button"
+      onclick="selectIngSuggestion('${cardId}','${idx}','${e.id}')"
+      class="w-full text-left px-3 py-2 text-xs hover:bg-zinc-700 transition-colors flex items-center justify-between gap-3 border-b border-zinc-700/50 last:border-0">
+      <span class="text-zinc-200 truncate">${escHtml(e.aliases[0])}</span>
+      <span class="text-zinc-500 font-mono shrink-0">${e.kcal.toFixed(2)} kcal${unitLabel(e.unit)} · ${e.protein.toFixed(3)}g P · ${e.fat.toFixed(3)}g F</span>
+    </button>
+  `).join('');
+  container.classList.remove('hidden');
+}
+
+function hideIngSuggestions(cardId, idx) {
+  setTimeout(() => {
+    const el = document.getElementById(`${cardId}-ing-${idx}-suggest`);
+    if (el) el.classList.add('hidden');
+  }, 150);
+}
+
+function selectIngSuggestion(cardId, idx, entryId) {
+  const entry = nutritionById[entryId];
+  if (!entry) return;
+  const row = document.getElementById(`${cardId}-ing-${idx}`);
+  if (!row) return;
+
+  const nameInput = row.querySelector('[data-field="name"]');
+  if (nameInput) nameInput.value = entry.aliases[0];
+
+  const unitInput = row.querySelector('[data-field="unit"]');
+  if (unitInput) unitInput.value = entry.unit;
+
+  row.dataset.kcalPerUnit    = entry.kcal;
+  row.dataset.proteinPerUnit = entry.protein;
+  row.dataset.carbsPerUnit   = entry.carbs;
+  row.dataset.fatPerUnit     = entry.fat;
+
+  const setPg = (attr, val) => { const el = row.querySelector(`[data-pg="${attr}"]`); if (el) el.value = val; };
+  setPg('kcal', entry.kcal);
+  setPg('prot', entry.protein);
+  setPg('carb', entry.carbs);
+  setPg('fat',  entry.fat);
+
+  const suggest = document.getElementById(`${cardId}-ing-${idx}-suggest`);
+  if (suggest) suggest.classList.add('hidden');
+
+  updateIngMacros(cardId, idx);
+  rescaleMacros(cardId);
+}
+
 // ── Utils ─────────────────────────────────────────────────────────────────
 function escHtml(str) {
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -913,6 +994,7 @@ function escAttr(str) {
 
 // ── Init ──────────────────────────────────────────────────────────────────
 loadTargets();
+loadNutrition();
 </script>
 </body>
 </html>

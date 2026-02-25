@@ -126,16 +126,27 @@ Only applies to `g` and `ml` unit ingredients with `kcal_per_unit > 0`.
 Dark-mode single-page app (Tailwind CSS, zinc-950 background). Includes a light/dark toggle button in the header. Each parsed recipe renders as a card with:
 
 - **Header:** title (inline editable), description (editable textarea), category dropdown, servings, prep/cook time — all editable
-- **Macro target bar:** kcal/serving `value / target` display with green/amber dot + Auto-Tweak / Reset buttons
+- **Macro target bar:** two-row layout — Auto-Tweak / Reset buttons on row 1; live kcal · protein · fat per serving (with green/amber target dots) on row 2 directly below
 - **Per-ingredient rows:**
   - `[−]` / `[+]` buttons step amount by 5% (multiplicative; additive fallback when amount is 0)
-  - Amount (editable number), unit (editable text), ingredient name (editable text)
-  - Hover `[✕]` button to remove an ingredient row
+  - Amount (editable number), unit (editable text), ingredient name (editable text with USDA autocomplete)
+  - Always-visible `[✕]` button to remove an ingredient row
   - Macro totals row: editable kcal · g prot · g carb · g fat (amount × per_unit, live-updated; editing back-calculates per_unit)
   - **per g** toggle button: reveals per-gram input row for manual USDA override
 - **+ Add ingredient** button appends a new blank row
 - **Instructions:** editable textarea per step, hover `[✕]` to remove, **+ Add step** button
 - **Save to Database** button
+
+### 4.10 Ingredient Autocomplete
+
+When typing in any ingredient name field, a dropdown appears with up to 8 matching entries from the embedded USDA nutrition table:
+
+- Triggers after ≥ 2 characters; filters by substring match across all aliases
+- Each suggestion shows: canonical ingredient name · kcal/unit · protein · fat
+- Selecting a suggestion auto-fills: name, unit, and all four per-unit macro fields (`kcal_per_unit`, `protein_per_unit`, `carbs_per_unit`, `fat_per_unit`)
+- Macro totals and the per-serving bar update immediately
+- Powered by `GET /nutrition` endpoint (returns all USDA entries as JSON)
+- Works for both parsed ingredient rows and manually added rows
 
 ### 4.6 Queue & Batch Parsing
 
@@ -187,6 +198,7 @@ Editing any ingredient amount or macro total immediately recalculates:
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/` | Serve the single-page UI |
+| `GET` | `/nutrition` | Return USDA nutrition entries as JSON for autocomplete |
 | `POST` | `/parse` | Parse recipe text or URL, return structured recipe JSON |
 | `POST` | `/save` | Forward recipe JSON to Supabase Edge Function |
 

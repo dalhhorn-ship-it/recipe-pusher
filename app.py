@@ -561,6 +561,27 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/nutrition")
+def nutrition():
+    """Return simplified USDA nutrition index for ingredient autocomplete."""
+    path = os.path.join(os.path.dirname(__file__), "nutrition_data.json")
+    with open(path) as f:
+        data = json.load(f)
+    entries = [
+        {
+            "id": e["id"],
+            "aliases": e["aliases"],
+            "unit": e["unit"],
+            "kcal": e["kcal"],
+            "protein": e["protein"],
+            "carbs": e["carbs"],
+            "fat": e["fat"],
+        }
+        for e in data.get("entries", [])
+    ]
+    return jsonify(entries)
+
+
 @app.route("/parse", methods=["POST"])
 def parse():
     data = request.get_json()
